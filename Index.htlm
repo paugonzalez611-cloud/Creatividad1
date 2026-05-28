@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Método BIC</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --ink:#2a1a2e;
+  --paper:#fdf6f9;
+  --paper2:#f7eef3;
+  --paper3:#f0e3ec;
+  --rose:#b5476e;
+  --rose2:#d4729a;
+  --rose-bg:rgba(181,71,110,0.08);
+  --plum:#7c3f6e;
+  --plum2:#a05c90;
+  --plum-bg:rgba(124,63,110,0.08);
+  --blush:#c46b8a;
+  --blush-bg:rgba(196,107,138,0.1);
+  --mauve:#9b6b8a;
+  --mauve-bg:rgba(155,107,138,0.1);
+  --border:rgba(42,26,46,0.1);
+  --border2:rgba(42,26,46,0.2);
+}
+
+html{scroll-behavior:smooth}
+
+body{
+  font-family:'Instrument Sans',sans-serif;
+  background:var(--paper);
+  color:var(--ink);
+  min-height:100vh;
+}
+
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:999;
+  opacity:0.03;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:200px 200px;
+}
+
+nav{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 clamp(1.5rem,5vw,4rem);height:56px;
+  border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:50;
+  background:rgba(253,246,249,0.92);backdrop-filter:blur(12px);
+}
+.nav-left{font-family:'Bebas Neue',sans-serif;font-size:1.35rem;letter-spacing:0.12em;color:var(--ink)}
+.nav-left span{color:var(--rose2)}
+.nav-tags{display:flex;gap:8px;flex-wrap:wrap}
+.tag{font-size:10px;font-weight:600;letter-spacing:0.07em;text-transform:uppercase;padding:3px 10px;border-radius:2px}
+.tag-rose{background:var(--rose-bg);color:var(--rose);border:1px solid rgba(181,71,110,0.2)}
+.tag-plum{background:var(--plum-bg);color:var(--plum);border:1px solid rgba(124,63,110,0.2)}
+.tag-mauve{background:var(--mauve-bg);color:var(--mauve);border:1px solid rgba(155,107,138,0.25)}
+
+.hero{
+  padding:5rem clamp(1.5rem,6vw,5rem) 4rem;
+  display:grid;grid-template-columns:1fr auto;align-items:end;gap:2rem;
+  border-bottom:1px solid var(--border);
+  position:relative;overflow:hidden;
+}
+.hero::after{
+  content:'';position:absolute;right:-60px;top:-60px;
+  width:340px;height:340px;border-radius:50%;
+  background:radial-gradient(circle,rgba(181,71,110,0.07) 0%,transparent 70%);
+  pointer-events:none;
+}
+.hero-kicker{
+  font-size:11px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;
+  color:var(--rose2);margin-bottom:1.2rem;
+  display:flex;align-items:center;gap:8px;
+}
+.hero-kicker::before{content:'';display:inline-block;width:24px;height:1px;background:var(--rose2)}
+h1{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(4rem,12vw,9rem);
+  line-height:0.92;letter-spacing:0.02em;color:var(--ink);
+}
+h1 .accent{color:var(--rose)}
+.hero-desc{margin-top:1.5rem;font-size:1rem;line-height:1.7;color:var(--mauve);max-width:560px;font-style:italic}
+.hero-meta{text-align:right;font-size:11px;color:var(--mauve);line-height:1.9;flex-shrink:0}
+.hero-meta strong{display:block;font-size:13px;color:var(--ink);font-weight:600}
+
+section{
+  padding:3.5rem clamp(1.5rem,6vw,5rem);
+  border-bottom:1px solid var(--border);
+  animation:fadeUp 0.5s ease both;
+}
+section:nth-child(2){animation-delay:0.05s}
+section:nth-child(3){animation-delay:0.1s}
+section:nth-child(4){animation-delay:0.15s}
+section:nth-child(5){animation-delay:0.2s}
+section:nth-child(6){animation-delay:0.25s}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+
+.section-header{display:flex;align-items:baseline;gap:1rem;margin-bottom:2rem}
+.section-num{font-family:'Bebas Neue',sans-serif;font-size:4rem;color:var(--paper3);line-height:1;flex-shrink:0;user-select:none}
+.section-title{font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:0.06em;color:var(--ink)}
+.section-sub{font-size:0.82rem;color:var(--mauve);margin-top:2px}
+
+.dare-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:1px;
+  background:var(--border);border:1px solid var(--border);
+}
+.dare-col{background:var(--paper);padding:1.5rem 1.25rem}
+.dare-col-title{
+  font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;
+  margin-bottom:1rem;display:flex;align-items:center;gap:6px;
+}
+.dare-col-title::before{content:'';width:3px;height:12px;background:currentColor;border-radius:2px;flex-shrink:0}
+.keyword-list{display:flex;flex-direction:column;gap:6px}
+.keyword{font-size:0.95rem;font-weight:600;color:var(--ink);padding:6px 10px;background:var(--paper2);border-radius:3px;letter-spacing:0.01em}
+
+.pregunta-box{
+  background:var(--ink);color:var(--paper);
+  padding:2.5rem 2.5rem;border-radius:4px;
+  position:relative;overflow:hidden;
+}
+.pregunta-box::before{
+  content:'"';position:absolute;right:1.5rem;top:-1rem;
+  font-family:'Bebas Neue',sans-serif;font-size:14rem;
+  color:rgba(253,246,249,0.05);line-height:1;pointer-events:none;
+}
+.pregunta-label{font-size:10px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:rgba(253,246,249,0.4);margin-bottom:1rem}
+.pregunta-text{font-size:clamp(1.1rem,2.5vw,1.5rem);line-height:1.5;font-weight:500;max-width:680px}
+.pregunta-text strong{color:#f9c1d8}
+
+.table-3p{width:100%;border-collapse:collapse}
+.table-3p thead tr{background:var(--ink);color:var(--paper)}
+.table-3p th{padding:10px 14px;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;text-align:left}
+.table-3p tbody tr{border-bottom:1px solid var(--border);transition:background 0.15s}
+.table-3p tbody tr:hover{background:var(--paper2)}
+.table-3p td{padding:11px 14px;font-size:0.875rem;vertical-align:top}
+.td-num{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;color:var(--rose2);width:36px}
+.td-cat{font-size:10px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;white-space:nowrap}
+.td-palabra{font-weight:600;color:var(--ink)}
+.td-prop{color:var(--plum);line-height:1.5}
+
+.cuva-table{width:100%;border-collapse:collapse;margin-bottom:1.5rem}
+.cuva-table thead tr{background:var(--plum);color:var(--paper)}
+.cuva-table th{padding:10px 14px;font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;text-align:left}
+.cuva-table th:not(:first-child){text-align:center}
+.cuva-table tbody tr{border-bottom:1px solid var(--border)}
+.cuva-table tbody tr.winner{background:rgba(181,71,110,0.07)}
+.cuva-table td{padding:10px 14px;font-size:0.85rem}
+.cuva-table td:not(:first-child){text-align:center}
+.score-total{font-weight:700;font-size:0.95rem}
+.medal{font-size:13px;margin-right:4px}
+.bar-wrap{width:100%;background:var(--paper3);border-radius:2px;height:5px;margin-top:4px}
+.bar{height:5px;border-radius:2px;background:var(--rose);transition:width 0.8s ease}
+
+.final-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+@media(max-width:700px){.final-grid{grid-template-columns:1fr}}
+.final-card{background:var(--paper2);border:1px solid var(--border);border-radius:4px;padding:1.5rem}
+.final-card.highlight{background:var(--ink);color:var(--paper);grid-column:1/-1}
+.final-card-label{font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--mauve);margin-bottom:0.75rem}
+.final-card.highlight .final-card-label{color:rgba(253,246,249,0.45)}
+.final-card-title{font-family:'Bebas Neue',sans-serif;font-size:2.2rem;line-height:1;letter-spacing:0.04em;color:var(--rose);margin-bottom:0.5rem}
+.final-card.highlight .final-card-title{color:#f9c1d8}
+.final-card-body{font-size:0.9rem;line-height:1.7;color:var(--plum)}
+.final-card.highlight .final-card-body{color:rgba(253,246,249,0.75)}
+.kit-items{display:flex;flex-wrap:wrap;gap:6px;margin-top:0.75rem}
+.kit-item{font-size:11px;font-weight:600;padding:4px 10px;border-radius:2px;background:rgba(253,246,249,0.1);color:rgba(253,246,249,0.8);border:1px solid rgba(253,246,249,0.15);letter-spacing:0.03em}
+.score-big{font-family:'Bebas Neue',sans-serif;font-size:3.5rem;color:var(--rose);line-height:1}
+.final-card.highlight .score-big{color:#f9c1d8}
+.score-label{font-size:11px;color:var(--mauve);margin-top:2px}
+.final-card.highlight .score-label{color:rgba(253,246,249,0.4)}
+
+footer{
+  padding:2rem clamp(1.5rem,6vw,5rem);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;
+  border-top:1px solid var(--border);
+}
+.footer-left{font-size:11px;color:var(--mauve);line-height:1.8}
+.footer-left strong{color:var(--ink)}
+.footer-right{font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:0.1em;color:var(--paper3)}
+
+@media(max-width:640px){
+  .hero{grid-template-columns:1fr}
+  .hero-meta{text-align:left}
+  h1{font-size:clamp(3.5rem,18vw,6rem)}
+  .section-num{font-size:2.8rem}
+  .final-card{grid-column:1/-1}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-left">BIC <span>/ Parque Kombai</span></div>
+  <div class="nav-tags">
+    <span class="tag tag-rose">Método BIC</span>
+    <span class="tag tag-plum">6 Fases</span>
+    <span class="tag tag-mauve">30 Ideas</span>
+  </div>
+</nav>
+
+<div class="hero" style="animation:fadeUp 0.4s ease both">
+  <div>
+    <div class="hero-kicker">Banco de Ideas Creativas · Paula González · Helen Gómez · Mariana Novoa</div>
+    <h1>INCO<br><span class="accent">WILD</span></h1>
+    <p class="hero-desc">
+      Una salida pedagógica al Parque Kombai reveló que la incomodidad no era
+      el problema — era la herramienta. De esa tensión nació <strong>INCO WILD</strong>:
+      un laboratorio inmersivo de aventura, creatividad y desconexión humana
+      para jóvenes universitarios.
+    </p>
+  </div>
+  <div class="hero-meta">
+    <strong>Puntaje CUVA-Free</strong>95 / 100<br>
+    <strong>Palabras clave</strong>12<br>
+    <strong>Propuestas</strong>30<br>
+    <strong>Idea ganadora</strong>INCO WILD
+  </div>
+</div>
+
+<!-- 1. BITÁCORA -->
+<section>
+  <div class="section-header">
+    <div class="section-num">01</div>
+    <div>
+      <div class="section-title">Sensibilización · Bitácora del Parque Kombai</div>
+      <div class="section-sub">Experiencia vivida, organizada en cuatro dimensiones</div>
+    </div>
+  </div>
+  <div class="dare-grid">
+    <div class="dare-col">
+      <div class="dare-col-title" style="color:var(--rose)">Datos</div>
+      <div class="keyword-list">
+        <div class="keyword">Campamento grupal</div>
+        <div class="keyword">Escalada</div>
+        <div class="keyword">Actividades extremas</div>
+        <div class="keyword">Caminata ecológica</div>
+        <div class="keyword">Competencia grupal</div>
+      </div>
+    </div>
+    <div class="dare-col">
+      <div class="dare-col-title" style="color:var(--blush)">Anécdotas</div>
+      <div class="keyword-list">
+        <div class="keyword">Se desinfló el colchón</div>
+        <div class="keyword">Se mojó el sleeping</div>
+        <div class="keyword">Tenis enlodados</div>
+        <div class="keyword">Llovió como granizo</div>
+        <div class="keyword">Primera tirolesa 🎉</div>
+      </div>
+    </div>
+    <div class="dare-col">
+      <div class="dare-col-title" style="color:var(--plum)">Reflexiones</div>
+      <div class="keyword-list">
+        <div class="keyword">Valorar comodidades</div>
+        <div class="keyword">Ser recursivos</div>
+        <div class="keyword">Adaptación</div>
+        <div class="keyword">Trabajo en equipo</div>
+        <div class="keyword">Creatividad inesperada</div>
+      </div>
+    </div>
+    <div class="dare-col">
+      <div class="dare-col-title" style="color:var(--mauve)">Emociones</div>
+      <div class="keyword-list">
+        <div class="keyword">Miedo</div>
+        <div class="keyword">Alegría</div>
+        <div class="keyword">Adrenalina</div>
+        <div class="keyword">Intriga</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. B-DARE -->
+<section>
+  <div class="section-header">
+    <div class="section-num">02</div>
+    <div>
+      <div class="section-title">Organización · Técnica B-DARE</div>
+      <div class="section-sub">12 palabras clave extraídas — el combustible creativo</div>
+    </div>
+  </div>
+  <div class="dare-grid">
+    <div class="dare-col">
+      <div class="dare-col-title" style="color:var(--rose)">Datos</div>
+      <div class="keyword-list">
+        <div class="keyword">Campamento</div>
+        <div class="keyword">Competencia</div>
+        <div class="keyword">Naturaleza</div>
+      </div>
+    </div>
+    <div class="dare-col">
+      <div class="dare-col-title" style="color:var(--blush)">Anécdotas</div>
+      <div class="keyword-list">
+        <div class="keyword">Lluvia</div>
+        <div class="keyword">Barro</div>
+        <div class="keyword">Tirolesa</div>
+      </div>
+    </div>
+    <div class="dare-col">
+      <div class="dare-col-title" style="color:var(--plum)">Reflexiones</div>
+      <div class="keyword-list">
+        <div class="keyword">Adaptación</div>
+        <div class="keyword">Unión</div>
+        <div class="keyword">Comodidad</div>
+      </div>
+    </div>
+    <div class="dare-col">
+      <div class="dare-col-title" style="color:var(--mauve)">Emociones</div>
+      <div class="keyword-list">
+        <div class="keyword">Adrenalina</div>
+        <div class="keyword">Alegría</div>
+        <div class="keyword">Miedo</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. PREGUNTA -->
+<section>
+  <div class="section-header">
+    <div class="section-num">03</div>
+    <div>
+      <div class="section-title">Definición del Problema</div>
+      <div class="section-sub">La pregunta que guía todo el proceso creativo</div>
+    </div>
+  </div>
+  <div class="pregunta-box">
+    <div class="pregunta-label">Pregunta Problémica</div>
+    <div class="pregunta-text">
+      ¿Cómo <strong>reducir las incomodidades</strong> que viven las personas
+      durante experiencias de <strong>camping y actividades extremas</strong>
+      al aire libre?
+    </div>
+  </div>
+</section>
+
+<!-- 4. 3P — 30 IDEAS -->
+<section>
+  <div class="section-header">
+    <div class="section-num">04</div>
+    <div>
+      <div class="section-title">Generación de Ideas · Técnica 3P</div>
+      <div class="section-sub">Palabra + Problema + Propuesta — 30 ideas creativas</div>
+    </div>
+  </div>
+  <div style="overflow-x:auto">
+  <table class="table-3p">
+    <thead>
+      <tr>
+        <th style="width:36px">#</th>
+        <th>Categoría</th>
+        <th>Palabra</th>
+        <th>Propuesta creativa</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td class="td-num">01</td><td class="td-cat" style="padding-left:14px;color:var(--rose)">Dato</td><td class="td-palabra">Campamento</td><td class="td-prop">Carpas inteligentes con calefacción portátil y luces solares</td></tr>
+      <tr><td class="td-num">02</td><td class="td-cat" style="padding-left:14px;color:var(--rose)">Dato</td><td class="td-palabra">Campamento</td><td class="td-prop">App de reserva de campamentos con reseñas y filtros de comodidad</td></tr>
+      <tr><td class="td-num">03</td><td class="td-cat" style="padding-left:14px;color:var(--rose)">Dato</td><td class="td-palabra">Competencia</td><td class="td-prop">App de retos ecológicos gamificados para actividades al aire libre</td></tr>
+      <tr><td class="td-num">04</td><td class="td-cat" style="padding-left:14px;color:var(--rose)">Dato</td><td class="td-palabra">Competencia</td><td class="td-prop">Liga universitaria de aventura con ranking y premios de experiencias</td></tr>
+      <tr><td class="td-num">05</td><td class="td-cat" style="padding-left:14px;color:var(--rose)">Dato</td><td class="td-palabra">Naturaleza</td><td class="td-prop">Kit biodegradable para camping sin contaminar el entorno</td></tr>
+      <tr><td class="td-num">06</td><td class="td-cat" style="padding-left:14px;color:var(--rose)">Dato</td><td class="td-palabra">Naturaleza</td><td class="td-prop">Guía interactiva de flora y fauna local con realidad aumentada</td></tr>
+      <tr><td class="td-num">07</td><td class="td-cat" style="padding-left:14px;color:var(--blush)">Anécdota</td><td class="td-palabra">Lluvia</td><td class="td-prop">Chaquetas inflables impermeables que también sirvan de cobija</td></tr>
+      <tr><td class="td-num">08</td><td class="td-cat" style="padding-left:14px;color:var(--blush)">Anécdota</td><td class="td-palabra">Lluvia</td><td class="td-prop">Carpa modular con sistema de drenaje automático y piso impermeable</td></tr>
+      <tr><td class="td-num">09</td><td class="td-cat" style="padding-left:14px;color:var(--blush)">Anécdota</td><td class="td-palabra">Barro</td><td class="td-prop">Zapatos con suela antideslizante y autolimpiante para trail</td></tr>
+      <tr><td class="td-num">10</td><td class="td-cat" style="padding-left:14px;color:var(--blush)">Anécdota</td><td class="td-palabra">Barro</td><td class="td-prop">Taller de escultura en barro como actividad de team building creativo</td></tr>
+      <tr><td class="td-num">11</td><td class="td-cat" style="padding-left:14px;color:var(--blush)">Anécdota</td><td class="td-palabra">Tirolesa</td><td class="td-prop">Simulador de realidad virtual para practicar tirolesa antes del salto real</td></tr>
+      <tr><td class="td-num">12</td><td class="td-cat" style="padding-left:14px;color:var(--blush)">Anécdota</td><td class="td-palabra">Tirolesa</td><td class="td-prop">Cámara corporal con transmisión en vivo para grabar y compartir la experiencia</td></tr>
+      <tr><td class="td-num">13</td><td class="td-cat" style="padding-left:14px;color:var(--plum)">Reflexión</td><td class="td-palabra">Adaptación</td><td class="td-prop">Pulsera inteligente que avise cambios climáticos y recomiende acciones</td></tr>
+      <tr><td class="td-num">14</td><td class="td-cat" style="padding-left:14px;color:var(--plum)">Reflexión</td><td class="td-palabra">Adaptación</td><td class="td-prop">Programa presencial de supervivencia urbana con recursos mínimos</td></tr>
+      <tr><td class="td-num">15</td><td class="td-cat" style="padding-left:14px;color:var(--plum)">Reflexión</td><td class="td-palabra">Unión</td><td class="td-prop">Juegos colaborativos outdoor para fortalecer el trabajo en equipo</td></tr>
+      <tr><td class="td-num">16</td><td class="td-cat" style="padding-left:14px;color:var(--plum)">Reflexión</td><td class="td-palabra">Unión</td><td class="td-prop">Plataforma de comunidad para grupos que buscan compañeros de aventura</td></tr>
+      <tr><td class="td-num">17</td><td class="td-cat" style="padding-left:14px;color:var(--plum)">Reflexión</td><td class="td-palabra">Comodidad</td><td class="td-prop">Colchón portátil automático que se infla solo y es resistente al agua</td></tr>
+      <tr><td class="td-num">18</td><td class="td-cat" style="padding-left:14px;color:var(--plum)">Reflexión</td><td class="td-palabra">Comodidad</td><td class="td-prop">Servicio de alquiler de kit completo de camping a precios accesibles</td></tr>
+      <tr><td class="td-num">19</td><td class="td-cat" style="padding-left:14px;color:var(--mauve)">Emoción</td><td class="td-palabra">Adrenalina</td><td class="td-prop">Parque extremo nocturno con luces LED y efectos de sonido inmersivos</td></tr>
+      <tr><td class="td-num">20</td><td class="td-cat" style="padding-left:14px;color:var(--mauve)">Emoción</td><td class="td-palabra">Adrenalina</td><td class="td-prop">Paquetes de fin de semana detox digital con actividades extremas y reflexión</td></tr>
+      <tr><td class="td-num">21</td><td class="td-cat" style="padding-left:14px;color:var(--mauve)">Emoción</td><td class="td-palabra">Alegría</td><td class="td-prop">Cabina de fotos instantáneas para guardar recuerdos del campamento</td></tr>
+      <tr><td class="td-num">22</td><td class="td-cat" style="padding-left:14px;color:var(--mauve)">Emoción</td><td class="td-palabra">Alegría</td><td class="td-prop">Festival itinerante de juegos tradicionales colombianos en naturaleza</td></tr>
+      <tr><td class="td-num">23</td><td class="td-cat" style="padding-left:14px;color:var(--mauve)">Emoción</td><td class="td-palabra">Miedo</td><td class="td-prop">Linterna inteligente con alarma de emergencia y GPS integrado</td></tr>
+      <tr><td class="td-num">24</td><td class="td-cat" style="padding-left:14px;color:var(--mauve)">Emoción</td><td class="td-palabra">Miedo</td><td class="td-prop">Programa de gestión del miedo con exposición gradual a retos físicos</td></tr>
+      <tr><td class="td-num">25</td><td class="td-cat" style="padding-left:14px;color:var(--rose)">Dato</td><td class="td-palabra">Campamento</td><td class="td-prop">Mochila inteligente con panel solar para cargar dispositivos en ruta</td></tr>
+      <tr><td class="td-num">26</td><td class="td-cat" style="padding-left:14px;color:var(--blush)">Anécdota</td><td class="td-palabra">Lluvia</td><td class="td-prop">Mini secador portátil ultraligero para ropa y calzado mojado</td></tr>
+      <tr><td class="td-num">27</td><td class="td-cat" style="padding-left:14px;color:var(--plum)">Reflexión</td><td class="td-palabra">Comodidad</td><td class="td-prop">Termo inteligente que mantiene y calienta bebidas automáticamente</td></tr>
+      <tr><td class="td-num">28</td><td class="td-cat" style="padding-left:14px;color:var(--rose)">Dato</td><td class="td-palabra">Naturaleza</td><td class="td-prop">Residencias creativas en entornos naturales para desarrollar emprendimientos</td></tr>
+      <tr><td class="td-num">29</td><td class="td-cat" style="padding-left:14px;color:var(--mauve)">Emoción</td><td class="td-palabra">Alegría</td><td class="td-prop">Kit de cocina campestre con recetas tradicionales colombianas para grupos</td></tr>
+      <tr><td class="td-num">30</td><td class="td-cat" style="padding-left:14px;color:var(--plum)">Reflexión</td><td class="td-palabra">Adaptación</td><td class="td-prop">Ruta interactiva con códigos QR sobre biodiversidad y ecología local</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 5. CUVA FREE -->
+<section>
+  <div class="section-header">
+    <div class="section-num">05</div>
+    <div>
+      <div class="section-title">Evaluación · CUVA-Free</div>
+      <div class="section-sub">Creatividad /40 · Utilidad /20 · Viabilidad /20 · Aplicabilidad /20</div>
+    </div>
+  </div>
+  <div style="overflow-x:auto">
+  <table class="cuva-table">
+    <thead>
+      <tr>
+        <th>Propuesta</th>
+        <th>C /40</th><th>U /20</th><th>V /20</th><th>A /20</th>
+        <th>Total /100</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="winner"><td><span class="medal">🥇</span><strong>INCO WILD — Lab. inmersivo aventura</strong></td><td>38</td><td>19</td><td>18</td><td>20</td><td class="score-total" style="color:var(--rose)">95<div class="bar-wrap"><div class="bar" style="width:95%"></div></div></td></tr>
+      <tr><td>Paquetes detox digital + aventura</td><td>36</td><td>19</td><td>18</td><td>18</td><td class="score-total">91<div class="bar-wrap"><div class="bar" style="width:91%;background:var(--rose2)"></div></div></td></tr>
+      <tr><td>Parque extremo nocturno LED</td><td>36</td><td>16</td><td>15</td><td>17</td><td class="score-total">84<div class="bar-wrap"><div class="bar" style="width:84%;background:var(--blush)"></div></div></td></tr>
+      <tr><td>Programa de gestión del miedo</td><td>34</td><td>19</td><td>14</td><td>18</td><td class="score-total">85<div class="bar-wrap"><div class="bar" style="width:85%;background:var(--blush)"></div></div></td></tr>
+      <tr><td>Residencias creativas en naturaleza</td><td>38</td><td>15</td><td>13</td><td>14</td><td class="score-total">80<div class="bar-wrap"><div class="bar" style="width:80%;background:var(--blush)"></div></div></td></tr>
+      <tr><td>Chaqueta inflable / cobija</td><td>33</td><td>18</td><td>16</td><td>16</td><td class="score-total">83<div class="bar-wrap"><div class="bar" style="width:83%;background:var(--blush)"></div></div></td></tr>
+      <tr><td>Colchón portátil automático</td><td>30</td><td>19</td><td>17</td><td>17</td><td class="score-total">83<div class="bar-wrap"><div class="bar" style="width:83%;background:var(--blush)"></div></div></td></tr>
+      <tr><td>Pulsera climática inteligente</td><td>28</td><td>17</td><td>18</td><td>16</td><td class="score-total">79<div class="bar-wrap"><div class="bar" style="width:79%;background:var(--plum2)"></div></div></td></tr>
+      <tr><td>Liga universitaria de aventura</td><td>30</td><td>17</td><td>16</td><td>16</td><td class="score-total">79<div class="bar-wrap"><div class="bar" style="width:79%;background:var(--plum2)"></div></div></td></tr>
+      <tr><td>Zapatos antideslizantes autolimpiantes</td><td>25</td><td>18</td><td>19</td><td>16</td><td class="score-total">78<div class="bar-wrap"><div class="bar" style="width:78%;background:var(--plum2)"></div></div></td></tr>
+      <tr><td>Linterna GPS inteligente</td><td>24</td><td>18</td><td>18</td><td>17</td><td class="score-total">77<div class="bar-wrap"><div class="bar" style="width:77%;background:var(--plum2)"></div></div></td></tr>
+      <tr><td>Comunidad para compañeros de aventura</td><td>26</td><td>18</td><td>17</td><td>16</td><td class="score-total">77<div class="bar-wrap"><div class="bar" style="width:77%;background:var(--plum2)"></div></div></td></tr>
+      <tr><td>Mochila con panel solar</td><td>24</td><td>17</td><td>18</td><td>17</td><td class="score-total">76<div class="bar-wrap"><div class="bar" style="width:76%;background:var(--mauve)"></div></div></td></tr>
+      <tr><td>Carpa modular con drenaje automático</td><td>26</td><td>17</td><td>16</td><td>16</td><td class="score-total">75<div class="bar-wrap"><div class="bar" style="width:75%;background:var(--mauve)"></div></div></td></tr>
+      <tr><td>Carpa inteligente solar</td><td>25</td><td>16</td><td>17</td><td>15</td><td class="score-total">73<div class="bar-wrap"><div class="bar" style="width:73%;background:var(--mauve)"></div></div></td></tr>
+      <tr><td>Programa supervivencia urbana</td><td>28</td><td>17</td><td>14</td><td>14</td><td class="score-total">73<div class="bar-wrap"><div class="bar" style="width:73%;background:var(--mauve)"></div></div></td></tr>
+      <tr><td>Guía AR de flora y fauna</td><td>28</td><td>14</td><td>16</td><td>14</td><td class="score-total">72<div class="bar-wrap"><div class="bar" style="width:72%;background:var(--mauve)"></div></div></td></tr>
+      <tr><td>App retos ecológicos gamificados</td><td>26</td><td>16</td><td>16</td><td>14</td><td class="score-total">72<div class="bar-wrap"><div class="bar" style="width:72%;background:var(--mauve)"></div></div></td></tr>
+      <tr><td>Kit biodegradable camping</td><td>22</td><td>15</td><td>18</td><td>16</td><td class="score-total">71<div class="bar-wrap"><div class="bar" style="width:71%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>Servicio de alquiler kit camping</td><td>20</td><td>17</td><td>18</td><td>16</td><td class="score-total">71<div class="bar-wrap"><div class="bar" style="width:71%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>App reserva de campamentos</td><td>22</td><td>16</td><td>17</td><td>15</td><td class="score-total">70<div class="bar-wrap"><div class="bar" style="width:70%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>Cámara corporal para aventura</td><td>22</td><td>15</td><td>16</td><td>15</td><td class="score-total">68<div class="bar-wrap"><div class="bar" style="width:68%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>Juegos colaborativos outdoor</td><td>20</td><td>16</td><td>17</td><td>15</td><td class="score-total">68<div class="bar-wrap"><div class="bar" style="width:68%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>Taller escultura en barro team building</td><td>24</td><td>14</td><td>15</td><td>14</td><td class="score-total">67<div class="bar-wrap"><div class="bar" style="width:67%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>Termo inteligente bebidas</td><td>18</td><td>16</td><td>17</td><td>15</td><td class="score-total">66<div class="bar-wrap"><div class="bar" style="width:66%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>Mini secador portátil</td><td>18</td><td>17</td><td>16</td><td>14</td><td class="score-total">65<div class="bar-wrap"><div class="bar" style="width:65%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>Simulador virtual tirolesa</td><td>22</td><td>14</td><td>14</td><td>14</td><td class="score-total">64<div class="bar-wrap"><div class="bar" style="width:64%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>Ruta interactiva QR biodiversidad</td><td>20</td><td>14</td><td>15</td><td>14</td><td class="score-total">63<div class="bar-wrap"><div class="bar" style="width:63%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>Kit cocina campestre tradicional</td><td>18</td><td>14</td><td>16</td><td>14</td><td class="score-total">62<div class="bar-wrap"><div class="bar" style="width:62%;background:#c9b0c0"></div></div></td></tr>
+      <tr><td>Festival juegos tradicionales</td><td>18</td><td>13</td><td>16</td><td>13</td><td class="score-total">60<div class="bar-wrap"><div class="bar" style="width:60%;background:#c9b0c0"></div></div></td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<!-- 6. RESULTADO FINAL -->
+<section>
+  <div class="section-header">
+    <div class="section-num">06</div>
+    <div>
+      <div class="section-title">Selección Final · Idea Ganadora</div>
+      <div class="section-sub">La propuesta más fuerte, viable y creativa del proceso</div>
+    </div>
+  </div>
+  <div class="final-grid">
+
+    <div class="final-card highlight">
+      <div class="final-card-label">Idea ganadora</div>
+      <div class="final-card-title">INCO WILD</div>
+      <div class="final-card-body">
+        Un laboratorio inmersivo de aventura, creatividad y desconexión humana
+        diseñado para jóvenes universitarios.<br><br>
+        <em>"Una experiencia donde la incomodidad deja de ser un problema…
+        y se convierte en una herramienta de crecimiento."</em>
+      </div>
+      <div class="kit-items">
+        <span class="kit-item">🌿 Inmersión en naturaleza</span>
+        <span class="kit-item">⚡ Aventura extrema</span>
+        <span class="kit-item">🎨 Talleres creativos</span>
+        <span class="kit-item">📵 Desconexión digital</span>
+        <span class="kit-item">🤝 Trabajo en equipo</span>
+        <span class="kit-item">🧠 Crecimiento personal</span>
+      </div>
+    </div>
+
+    <div class="final-card">
+      <div class="final-card-label">Puntaje CUVA-Free</div>
+      <div class="score-big">95</div>
+      <div class="score-label">de 100 puntos posibles</div>
+      <div style="margin-top:1.25rem;display:grid;gap:8px">
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--mauve);margin-bottom:3px"><span>Creatividad</span><span>38/40</span></div>
+          <div class="bar-wrap"><div class="bar" style="width:95%"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--mauve);margin-bottom:3px"><span>Utilidad</span><span>19/20</span></div>
+          <div class="bar-wrap"><div class="bar" style="width:95%"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--mauve);margin-bottom:3px"><span>Viabilidad</span><span>18/20</span></div>
+          <div class="bar-wrap"><div class="bar" style="width:90%"></div></div>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--mauve);margin-bottom:3px"><span>Aplicabilidad</span><span>20/20</span></div>
+          <div class="bar-wrap"><div class="bar" style="width:100%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="final-card">
+      <div class="final-card-label">¿Por qué es la mejor idea?</div>
+      <div class="final-card-body" style="font-size:0.9rem;line-height:1.75">
+        ✔ Nace de una experiencia real e incómoda en el Kombai<br>
+        ✔ Transforma la incomodidad en herramienta de crecimiento<br>
+        ✔ Modelo escalable para universidades y empresas<br>
+        ✔ Mercado objetivo claro: jóvenes universitarios<br>
+        ✔ Combina aventura, creatividad y desconexión humana
+      </div>
+    </div>
+
+    <div class="final-card">
+      <div class="final-card-label">Discurso de exposición</div>
+      <div class="final-card-body" style="font-size:0.875rem;line-height:1.75;font-style:italic;color:var(--plum)">
+        "Nuestra experiencia en el Parque Kombai nos mostró que la incomodidad no es
+        el problema — es la herramienta. Usando el método BIC transformamos ese insight en
+        <strong style="font-style:normal;color:var(--ink)">INCO WILD</strong>:
+        un laboratorio inmersivo de aventura, creatividad y desconexión humana
+        diseñado para jóvenes universitarios."
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<footer>
+  <div class="footer-left">
+    <strong>Método BIC — Banco de Ideas Creativas</strong><br>
+    Creado por Carolina Pinzón Hernández · Aplicado por Paula González, Helen Gómez y Mariana Novoa<br>
+    Salida pedagógica: Parque Kombai
+  </div>
+  <div class="footer-right">BIC</div>
+</footer>
+
+</body>
+</html>
